@@ -1,1 +1,64 @@
-使用langgraph来创建多agent使用平台
+# LangGraph Multi-Agent Platform Template
+
+This repository collects the documentation, configuration examples, and sample clients that underpin a forthcoming LangGraph-powered multi-agent platform. It is intended to help teams explore multi-agent patterns quickly while keeping an eye on what is required to ship production-ready systems.
+
+## Project Overview
+
+- **Technology stack:** Python, [LangGraph](https://github.com/langchain-ai/langgraph), and the broader LangChain ecosystem.
+- **Primary goal:** Provide a launchpad for orchestrating collaborating agents that can reason, plan, and hand off work to one another.
+- **Focus areas:** Environment bootstrapping, reproducible configuration, API expectations, and real-world workflow templates.
+
+Refer to the `/docs` directory for deep dives into architecture, configuration, and API shapes.
+
+## Quick Start
+
+1. **Clone the repository** and create a Python virtual environment
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate
+   ```
+2. **Install dependencies** (used by the example clients)
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. **Configure secrets**
+   ```bash
+   cp .env.example .env
+   # edit .env with your provider keys (OpenAI, LangSmith, Tavily, etc.)
+   ```
+4. **Provision agent configuration**
+   ```bash
+   cp config/agents.example.yaml config/agents.yaml
+   # adjust models, tools, and workflow wiring for your use case
+   ```
+5. **Run the sample workflow client**
+   ```bash
+   python examples/research_writer.py
+   ```
+
+The example client loads the YAML configuration, initializes LangGraph agents, and orchestrates a research ➜ writing workflow. For more examples, visit [`docs/workflows.md`](docs/workflows.md).
+
+## Documentation Map
+
+- [Getting Started](docs/getting-started.md) – environment setup, dependency management, and running the demo client.
+- [Configuration Guide](docs/configuration.md) – structure of `agents.yaml`, environment variables, and per-agent policies.
+- [API Usage](docs/api.md) – REST and SDK patterns for interacting with multi-agent sessions.
+- [Workflow Playbooks](docs/workflows.md) – ready-to-adapt sequences for research, support, and operations scenarios.
+
+## Examples & Tooling
+
+- [`examples/research_writer.py`](examples/research_writer.py) – orchestrates a researcher and writer agent using LangGraph.
+- `.env.example` – outlines the secrets expected by the sample stack.
+- [`config/agents.example.yaml`](config/agents.example.yaml) – reference configuration showing agents, tools, and workflows.
+
+Additional sample clients (CLI, webhooks, background jobs) can be layered on top of the API contract documented in `docs/api.md`.
+
+## Free Usage Assumptions vs Production Readiness
+
+- **Free tier exploration:** The examples assume access to free or trial tiers of LLM providers (OpenAI, Anthropic, Azure) and third-party tools. Expect stricter rate limits, lower throughput, and possible latency spikes when running on these tiers.
+- **Production considerations:** For production workloads, secure dedicated API keys, configure tracing/observability (LangSmith, OpenTelemetry), harden prompt/response validation, and implement queueing around the orchestration layer. Pay special attention to data governance, cost monitoring, and fallbacks for model outages.
+- **Configuration separation:** Use the provided `.env` and `config/` samples only in development. Promote hardened variants via a secrets manager, parameter store, or GitOps workflow when shipping to staging or production environments.
+
+## Contributing & Next Steps
+
+Contributions are welcome! If you extend the configuration schema or add new workflow playbooks, mirror the patterns documented here. Future milestones include shipping an HTTP control plane, expanding evaluation harnesses, and showcasing deployment blueprints for containerized and serverless environments.

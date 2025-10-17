@@ -1,0 +1,24 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Environment variables
+.env
+.env.*
+*.env
+
+# IDE state
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local configuration overrides
+config/agents.yaml
