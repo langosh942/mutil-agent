@@ -1,0 +1,200 @@
+# Sample configuration for orchestrating multi-agent workflows with LangGraph.
+# Copy this file to config/agents.yaml and adjust it for your environment.
+
+platform:
+  name: langgraph-multi-agent-template
+  environment: development
+  free_usage: true
+  tracing: false
+  evaluation:
+    enabled: false
+    strategy: offline
+
+llm:
+  provider: openai
+  model: gpt-4o-mini
+  temperature: 0.2
+  max_tokens: 1024
+  base_url: https://api.openai.com/v1
+  fallback_model: gpt-4o-mini
+  request_timeout: 60
+
+memory:
+  type: conversation_buffer
+  window: 6
+
+rate_limits:
+  per_session:
+    max_token_budget: 20000
+    max_duration_seconds: 600
+  per_minute:
+    requests: 20
+
+# Declare tools agents can call. Secrets are referenced via environment variables.
+tools:
+  web_search:
+    provider: tavily
+    api_key: ${TAVILY_API_KEY}
+    max_results: 8
+  knowledge_base:
+    provider: chroma
+    path: ./data/knowledge_base
+    collection: industry-reports
+  slack_notifier:
+    provider: webhook
+    url: ${SLACK_WEBHOOK_URL}
+
+agents:
+  - id: researcher
+    role: Market Research Specialist
+    instructions: |
+      - Conduct desk research on the provided topic using reliable sources.
+      - Capture statistics, market trends, and notable competitors.
+      - Output a concise outline with bullet points under key headings.
+    tools:
+      - web_search
+      - knowledge_base
+    output_schema:
+      type: report_outline
+      format: markdown
+    llm:
+      model: gpt-4o-mini
+      temperature: 0.1
+    handoff: writer
+
+  - id: writer
+    role: Content Strategist
+    instructions: |
+      - Expand the research outline into narrative prose.
+      - Cite all statistics and include strategic recommendations.
+      - Tailor tone to the optional `audience` input when provided.
+    tools: []
+    output_schema:
+      type: report
+      format: markdown
+    review_chain:
+      enabled: true
+      max_rewrites: 2
+      acceptance_criteria:
+        - "All claims reference a source"
+        - "Tone matches the requested audience"
+
+  - id: editor
+    role: Quality Reviewer
+    instructions: |
+      - Perform a final quality and safety review on the drafted report.
+      - Flag hallucinations, missing citations, or disallowed content.
+    tools:
+      - slack_notifier
+    output_schema:
+      type: review_notes
+      format: markdown
+
+  - id: intake
+    role: Support Intake Specialist
+    instructions: |
+      - Review the incoming support ticket.
+      - Summarize the issue and categorize severity and product area.
+      - Pull relevant context from the knowledge base.
+    tools:
+      - knowledge_base
+    output_schema:
+      type: triage_context
+      format: json
+    handoff: resolver
+
+  - id: resolver
+    role: Support Resolution Engineer
+    instructions: |
+      - Draft a detailed resolution or troubleshooting steps for the issue.
+      - Escalate to humans if the severity is "critical" or no known fix exists.
+      - Capture structured actions taken.
+    tools:
+      - knowledge_base
+    output_schema:
+      type: resolution_draft
+      format: markdown
+    handoff: notifier
+
+  - id: notifier
+    role: Customer Communication Agent
+    instructions: |
+      - Prepare the final customer-facing response.
+      - Notify stakeholders on Slack if the ticket is high priority.
+      - Log the resolution summary for analytics.
+    tools:
+      - slack_notifier
+    output_schema:
+      type: notification
+      format: json
+
+workflows:
+  research_write:
+    summary: "Research a topic and produce a polished report."
+    entrypoint: researcher
+    completion_agent: writer
+    participants:
+      - researcher
+      - writer
+      - editor
+    inputs:
+      - name: topic
+        type: string
+        description: Subject to investigate.
+      - name: audience
+        type: string
+        description: Optional audience persona for tone adjustments.
+        required: false
+    outputs:
+      - name: report
+        type: markdown
+        description: Final report ready for stakeholder review.
+      - name: review_notes
+        type: markdown
+        description: Observations from the editor agent.
+    transitions:
+      - from: researcher
+        to: writer
+      - from: writer
+        to: editor
+        when: "state.review_chain.completed is False"
+      - from: editor
+        to: writer
+        when: "len(state.review_notes.issues) > 0"
+
+  customer_support_triage:
+    summary: "Classify and respond to incoming support requests."
+    entrypoint: intake
+    participants:
+      - intake
+      - resolver
+      - notifier
+    inputs:
+      - name: ticket
+        type: object
+        schema: support_ticket
+        description: Raw ticket payload from the help desk.
+    outputs:
+      - name: resolution
+        type: object
+        description: Structured resolution with next steps.
+    sla:
+      response_seconds: 120
+
+schemas:
+  support_ticket:
+    properties:
+      id:
+        type: string
+      subject:
+        type: string
+      body:
+        type: string
+      priority:
+        type: string
+      customer_tier:
+        type: string
+    required:
+      - id
+      - subject
+      - body
