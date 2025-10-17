@@ -9,6 +9,10 @@ __pycache__/
 *.pyd
 *.so
 
+# Node artifacts
+node_modules/
+npm-debug.log*
+
 # Environment variables
 .env
 .env.*

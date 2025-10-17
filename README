@@ -38,6 +38,29 @@ Refer to the `/docs` directory for deep dives into architecture, configuration, 
 
 The example client loads the YAML configuration, initializes LangGraph agents, and orchestrates a research ➜ writing workflow. For more examples, visit [`docs/workflows.md`](docs/workflows.md).
 
+## HTTP API Server
+
+A lightweight Express server is bundled under `src/` to expose the control plane documented in [`docs/api.md`](docs/api.md).
+
+```bash
+npm install
+API_TOKEN=dev-token npm start
+```
+
+The server reads configuration from `config/agents.yaml` (or the provided example) and currently exposes:
+
+- `GET /v1/agents` – list configured agents and their roles.
+- `GET /v1/agents/workflows` – inspect available workflows.
+- `POST /v1/tasks` – submit a workflow task request.
+- `GET /v1/tasks/{task_id}` – retrieve task status and outputs.
+- `GET /v1/tasks/{task_id}/stream` – receive task events via Server-Sent Events.
+
+Automated integration tests for the API live under `tests/` and can be executed with:
+
+```bash
+npm test
+```
+
 ## Documentation Map
 
 - [Getting Started](docs/getting-started.md) – environment setup, dependency management, and running the demo client.
